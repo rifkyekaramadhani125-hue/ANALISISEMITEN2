@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisis Saham Pro - KYY.STOCKKNOWLEDGE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #0b1120; 
+            color: #e2e8f0; 
+            background-image: radial-gradient(circle at top right, rgba(14, 165, 233, 0.05), transparent),
+                              radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+        }
+        .mono { font-family: 'Roboto Mono', monospace; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.08); }
+        .btn-glow:not(:disabled):hover { box-shadow: 0 0 20px rgba(14, 165, 233, 0.4); transform: translateY(-1px); }
+        
+        .loader {
+            width: 32px;
+            height: 32px;
+            border: 3px solid #1e293b;
+            border-bottom-color: #0ea5e9;
+            border-radius: 50%;
+            display: inline-block;
+            animation: rotation 1s linear infinite;
+        }
+        @keyframes rotation { 0% { transform: rotate(0deg) } 100% { transform: rotate(360deg) } }
+        
+        .watermark {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 0.25rem;
+            color: #38bdf8;
+            font-weight: 700;
+            text-transform: uppercase;
+            opacity: 0.9;
+            margin-top: -4px;
+        }
+
+        .input-dark {
+            background-color: #020617;
+            border: 1px solid #1e293b;
+            transition: all 0.2s;
+        }
+        .input-dark:focus {
+            border-color: #0ea5e9;
+            box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+            outline: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <div class="max-w-7xl mx-auto p-4 md:p-8">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+            <div class="relative">
+                <h1 class="text-3xl font-black text-white flex items-center gap-3">
+                    <i class="fas fa-brain text-sky-500"></i> ANALISIS EMITEN 2.0
+                </h1>
+                <div class="watermark ml-12">KYY.STOCKKNOWLEDGE</div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div class="glass px-4 py-2 rounded-xl border border-sky-500/20 flex items-center gap-4 shadow-xl">
+                    <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                        Neural Engine Active
+                    </div>
+                    <div id="realtime-clock" class="text-xs font-bold mono text-sky-400">--:--:--</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Sidebar: Konfigurasi -->
+            <aside class="lg:col-span-4 space-y-6">
+                <!-- API KEY MENU -->
+                <div class="glass p-6 rounded-2xl shadow-2xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-2 opacity-5">
+                        <i class="fas fa-key text-6xl"></i>
+                    </div>
+                    <h3 class="text-sm font-bold mb-4 flex items-center gap-2 text-sky-400 uppercase tracking-widest">
+                        <i class="fas fa-shield-alt"></i> Authentication
+                    </h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between items-end mb-2">
+                                <label class="text-[10px] font-bold text-slate-500 uppercase">Gemini API Key</label>
+                                <a href="https://aistudio.google.com/app/apikey" target="_blank" 
+                                   class="text-[10px] text-sky-500 hover:text-sky-300 flex items-center gap-1 transition-colors underline decoration-sky-500/30">
+                                    <i class="fas fa-external-link-alt"></i> Get Key
+                                </a>
+                            </div>
+                            <input type="password" id="api-key-input" placeholder="Paste your API key here..." 
+                                class="w-full input-dark rounded-xl p-3 text-sm text-white mono">
+                            <p class="text-[9px] text-slate-500 mt-2 italic">*Kunci disimpan secara lokal di browser Anda.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MAIN INPUT -->
+                <div class="glass p-6 rounded-2xl shadow-2xl">
+                    <h3 class="text-sm font-bold mb-4 flex items-center gap-2 text-sky-400 uppercase tracking-widest">
+                        <i class="fas fa-terminal"></i> Command Center
+                    </h3>
+                    
+                    <div class="space-y-5">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2">Ticker Emiten</label>
+                            <input type="text" id="stock-ticker" placeholder="e.g. BBCA, ASII" 
+                                class="w-full input-dark rounded-xl p-4 text-white font-bold uppercase mono text-lg tracking-widest">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2">Konteks Tambahan</label>
+                            <textarea id="additional-data" rows="3" placeholder="Informasi tambahan atau rumor pasar..." 
+                                class="w-full input-dark rounded-xl p-3 text-sm text-slate-300"></textarea>
+                        </div>
+
+                        <button onclick="executeAnalysis()" id="analyze-btn" 
+                            class="w-full bg-sky-600 hover:bg-sky-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-black py-4 rounded-xl transition-all btn-glow flex justify-center items-center gap-3 tracking-widest">
+                            <i class="fas fa-rocket"></i> JALANKAN ANALISIS
+                        </button>
+                    </div>
+                </div>
+
+                <!-- INFO BOX -->
+                <div class="glass p-5 rounded-2xl border-l-2 border-sky-500/50">
+                    <p class="text-[11px] leading-relaxed text-slate-400">
+                        <strong class="text-slate-300">Disclaimer:</strong> Analisis ini dihasilkan oleh AI. Keputusan investasi sepenuhnya di tangan Anda. Gunakan sebagai referensi sekunder.
+                    </p>
+                </div>
+            </aside>
+
+            <!-- Main Panel: Output -->
+            <main class="lg:col-span-8">
+                <!-- Status Views -->
+                <div id="empty-state" class="glass h-[500px] rounded-3xl flex flex-col items-center justify-center text-center p-8 border-dashed border-2 border-slate-800">
+                    <div class="bg-slate-900/50 w-24 h-24 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                        <i class="fas fa-chart-pie text-4xl text-slate-700"></i>
+                    </div>
+                    <h2 class="text-xl font-bold mb-3">Siap Untuk Analisis</h2>
+                    <p class="text-slate-500 max-w-sm text-sm">Input kode saham untuk memulai penarikan data fundamental, teknikal, dan sentimen publik secara real-time.</p>
+                </div>
+
+                <div id="loading-state" class="hidden glass h-[500px] rounded-3xl flex flex-col items-center justify-center text-center p-8">
+                    <span class="loader mb-8"></span>
+                    <h2 class="text-2xl font-black mb-3 tracking-tight text-white">PROSESING DATA...</h2>
+                    <div class="flex flex-col gap-2">
+                        <p class="text-sky-500 text-xs font-bold uppercase tracking-widest animate-pulse">Browsing Market Headlines</p>
+                        <p class="text-slate-500 text-xs font-bold uppercase tracking-widest">Calculating Financial Ratios</p>
+                    </div>
+                </div>
+
+                <!-- Result Container -->
+                <div id="result-state" class="hidden space-y-6 animate-in fade-in duration-700">
+                    <!-- Key metrics cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="glass p-5 rounded-2xl border-b-2 border-sky-500 shadow-xl">
+                            <div class="text-[10px] text-slate-500 font-bold uppercase mb-2 tracking-widest">Decision</div>
+                            <div id="res-rec" class="text-2xl font-black">---</div>
+                        </div>
+                        <div class="glass p-5 rounded-2xl border-b-2 border-emerald-500 shadow-xl">
+                            <div class="text-[10px] text-slate-500 font-bold uppercase mb-2 tracking-widest">Target Price</div>
+                            <div id="res-target" class="text-2xl font-black text-white">---</div>
+                        </div>
+                        <div class="glass p-5 rounded-2xl border-b-2 border-amber-500 shadow-xl">
+                            <div class="text-[10px] text-slate-500 font-bold uppercase mb-2 tracking-widest">Risk Level</div>
+                            <div id="res-risk" class="text-2xl font-black text-white">---</div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Content -->
+                    <div class="glass p-8 rounded-3xl shadow-2xl overflow-hidden relative">
+                        <div class="absolute top-0 right-0 p-4">
+                             <img src="https://img.icons8.com/ios-filled/50/38bdf8/chip.png" class="opacity-10 w-12" alt="ai icon">
+                        </div>
+                        <div class="flex justify-between items-center mb-8 border-b border-slate-800 pb-6">
+                            <div>
+                                <h3 id="res-title" class="text-2xl font-black text-white uppercase tracking-tight">Report</h3>
+                                <p class="text-[10px] text-slate-500 mt-1 font-bold">GENERATED BY KYY.STOCKKNOWLEDGE AI ENGINE</p>
+                            </div>
+                            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 p-3 rounded-xl transition-all">
+                                <i class="fas fa-file-pdf text-sky-500"></i>
+                            </button>
+                        </div>
+                        
+                        <div id="report-content" class="prose prose-invert max-w-none text-slate-300 leading-relaxed text-sm">
+                            <!-- Injected Content -->
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script type="module">
+        // Inisialisasi API Key dari LocalStorage
+        const apiKeyInput = document.getElementById('api-key-input');
+        const savedKey = localStorage.getItem('kyy_stock_api_key');
+        if (savedKey) apiKeyInput.value = savedKey;
+
+        // Simpan API Key saat berubah
+        apiKeyInput.addEventListener('change', () => {
+            localStorage.setItem('kyy_stock_api_key', apiKeyInput.value);
+        });
+
+        // Jam Real-time
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('realtime-clock').innerText = now.toLocaleTimeString('id-ID', { hour12: false });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Fungsi Utama
+        window.executeAnalysis = async () => {
+            const ticker = document.getElementById('stock-ticker').value.trim().toUpperCase();
+            const extraInfo = document.getElementById('additional-data').value;
+            const userKey = apiKeyInput.value.trim();
+            const btn = document.getElementById('analyze-btn');
+
+            if (!userKey) {
+                alert("Masukkan API Key Gemini Anda terlebih dahulu!");
+                return;
+            }
+
+            if (!ticker) {
+                alert("Kode saham (ticker) tidak boleh kosong!");
+                return;
+            }
+
+            // UI Transition
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('result-state').classList.add('hidden');
+            document.getElementById('loading-state').classList.remove('hidden');
+            btn.disabled = true;
+
+            const systemPrompt = `Anda adalah Sistem AI Analisis Saham Premium dari KYY.STOCKKNOWLEDGE. 
+            Tugas Anda: Memberikan riset emiten yang sangat objektif, tajam, dan didukung data terbaru.
+            
+            Struktur Laporan:
+            - Ringkasan Eksekutif (Data Umum)
+            - Profil & Kinerja Fundamental (Rasio-rasio kunci)
+            - Kondisi Teknikal Terkini (Support/Resistance/Indikator)
+            - Analisis Sentimen Media & Berita Terkini
+            - Katalis Masa Depan (Positif/Negatif)
+            - Proyeksi & Target Harga
+            - Kesimpulan Akhir (BUY/HOLD/SELL)
+            
+            Ketentuan:
+            1. Gunakan Bahasa Indonesia yang profesional.
+            2. Fokus pada fakta, hindari opini subjektif tanpa data.
+            3. Gunakan elemen HTML (table, h3, strong) untuk struktur.
+            4. Di akhir respons, sertakan JSON ringkasan dalam tag [SUMMARY_START] dan [SUMMARY_END]. 
+               Contoh: {"recommendation": "BUY", "target": "Rp 10.500", "risk": "Moderate"}`;
+
+            const userPrompt = `Analisis mendalam untuk emiten: ${ticker}.
+            Konteks tambahan: ${extraInfo || "Tidak ada"}.
+            Gunakan Google Search untuk menarik data harga hari ini, berita terbaru 24 jam terakhir, dan performa IHSG terkini sebagai pembanding.`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${userKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: userPrompt }] }],
+                        systemInstruction: { parts: [{ text: systemPrompt }] },
+                        tools: [{ "google_search": {} }]
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error.message);
+                
+                const rawText = data.candidates[0].content.parts[0].text;
+                
+                // Parse Summary
+                let rec = "NEUTRAL", target = "N/A", risk = "N/A";
+                const summaryMatch = rawText.match(/\[SUMMARY_START\]([\s\S]*?)\[SUMMARY_END\]/);
+                const displayContent = rawText.replace(/\[SUMMARY_START\][\s\S]*?\[SUMMARY_END\]/, '');
+
+                if (summaryMatch) {
+                    try {
+                        const summary = JSON.parse(summaryMatch[1].trim());
+                        rec = summary.recommendation || rec;
+                        target = summary.target || target;
+                        risk = summary.risk || risk;
+                    } catch(e) {}
+                }
+
+                // Update UI Components
+                document.getElementById('res-title').innerText = `Analisis Emiten: ${ticker}`;
+                document.getElementById('report-content').innerHTML = displayContent;
+                document.getElementById('res-rec').innerText = rec;
+                document.getElementById('res-target').innerText = target;
+                document.getElementById('res-risk').innerText = risk;
+
+                // Color Logic for Recommendation
+                const recEl = document.getElementById('res-rec');
+                recEl.className = "text-2xl font-black ";
+                if(rec.toUpperCase().includes('BUY')) recEl.classList.add('text-emerald-400');
+                else if(rec.toUpperCase().includes('SELL')) recEl.classList.add('text-red-400');
+                else recEl.classList.add('text-amber-400');
+
+                document.getElementById('loading-state').classList.add('hidden');
+                document.getElementById('result-state').classList.remove('hidden');
+
+            } catch (err) {
+                console.error(err);
+                alert("Terjadi kesalahan: " + err.message);
+                document.getElementById('loading-state').classList.add('hidden');
+                document.getElementById('empty-state').classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>
